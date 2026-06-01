@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mini-project 3: Client–Server Flow</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --bg2: #161b27;
+      --bg3: #1e2536;
+      --border: rgba(255,255,255,0.08);
+      --border2: rgba(255,255,255,0.14);
+      --text: #e2e8f0;
+      --muted: #7a8499;
+      --blue: #4f8ef7;
+      --blue-bg: rgba(79,142,247,0.1);
+      --green: #4ade80;
+      --green-bg: rgba(74,222,128,0.1);
+      --amber: #fbbf24;
+      --amber-bg: rgba(251,191,36,0.1);
+      --red: #f87171;
+      --red-bg: rgba(248,113,113,0.1);
+      --mono: 'Fira Code', monospace;
+      --sans: 'Inter', sans-serif;
+      --radius: 10px;
+      --radius-sm: 6px;
+    }
+
+    body {
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.6;
+    }
+
+    /* ── Header ── */
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 1.25rem 2rem;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--bg2);
+    }
+    header .logo {
+      width: 32px; height: 32px;
+      border-radius: 8px;
+      background: var(--blue-bg);
+      border: 1px solid var(--blue);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px;
+    }
+    header h1 { font-size: 15px; font-weight: 600; color: var(--text); }
+    header span { font-size: 13px; color: var(--muted); }
+    .tag {
+      margin-left: auto;
+      font-size: 11px; font-weight: 500;
+      padding: 3px 10px; border-radius: 99px;
+      background: var(--blue-bg); color: var(--blue);
+      border: 1px solid rgba(79,142,247,0.25);
+      font-family: var(--mono);
+    }
+
+    /* ── Layout ── */
+    main { max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+    section { margin-bottom: 2.5rem; }
+    .section-title {
+      font-size: 11px; font-weight: 600; letter-spacing: .08em;
+      text-transform: uppercase; color: var(--muted);
+      margin-bottom: 1rem;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .section-title::after {
+      content: ''; flex: 1; height: 1px; background: var(--border);
+    }
+
+    /* ── Scene ── */
+    .scene {
+      display: grid;
+      grid-template-columns: 1fr 140px 1fr;
+      border: 1px solid var(--border2);
+      border-radius: var(--radius);
+      overflow: hidden;
+      min-height: 240px;
+    }
+    .pane {
+      padding: 1.25rem;
+      display: flex; flex-direction: column; gap: 10px;
+      background: var(--bg2);
+    }
+    .pane:first-child { border-right: 1px solid var(--border); }
+    .pane:last-child  { border-left: 1px solid var(--border); }
+    .pane-title {
+      font-size: 11px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: .07em; color: var(--muted);
+      display: flex; align-items: center; gap: 6px;
+    }
+    .pane-title svg { opacity: .6; }
+
+    .mid {
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 10px; padding: 1rem;
+      background: var(--bg);
+    }
+    .mid-pill {
+      font-size: 11px; font-family: var(--mono);
+      padding: 4px 10px; border-radius: 99px;
+      border: 1px solid var(--border2);
+      color: var(--muted);
+      transition: all .35s;
+      white-space: nowrap;
+    }
+    .mid-pill.https { color: var(--green); border-color: rgba(74,222,128,.3); background: var(--green-bg); }
+    .mid-pill.status-200 { color: var(--green); border-color: rgba(74,222,128,.3); background: var(--green-bg); }
+    .mid-pill.status-404 { color: var(--red); border-color: rgba(248,113,113,.3); background: var(--red-bg); }
+    .mid-pill.status-500 { color: var(--amber); border-color: rgba(251,191,36,.3); background: var(--amber-bg); }
+
+    .arrow-grp { width: 100%; display: flex; flex-direction: column; gap: 14px; }
+    .arrow-row { display: flex; align-items: center; gap: 4px; }
+    .a-line { flex: 1; height: 1px; background: var(--border2); transition: background .35s; }
+    .a-line.req-active  { background: var(--blue); }
+    .a-line.res-active  { background: var(--green); }
+    .a-line.res-err  { background: var(--red); }
+    .a-tip { font-size: 12px; color: var(--muted); }
+    .a-label { font-size: 10px; color: var(--muted); text-align: center; font-family: var(--mono); }
+
+    /* ── Code block ── */
+    .code {
+      font-family: var(--mono); font-size: 12px;
+      background: var(--bg3); border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px; line-height: 1.8; flex: 1;
+      white-space: pre-wrap; word-break: break-all;
+    }
+    .k { color: var(--blue); }
+    .v { color: var(--green); }
+    .c { color: #4b5563; }
+    .err-v { color: var(--red); }
+    .warn-v { color: var(--amber); }
+
+    .status-bar {
+      display: flex; align-items: center; gap: 7px;
+      font-size: 12px; color: var(--muted); font-family: var(--mono);
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--border2); transition: background .3s; }
+    .dot.ok  { background: var(--green); box-shadow: 0 0 6px rgba(74,222,128,.4); }
+    .dot.err { background: var(--red);   box-shadow: 0 0 6px rgba(248,113,113,.4); }
+    .dot.wrn { background: var(--amber); box-shadow: 0 0 6px rgba(251,191,36,.4); }
+
+    /* ── Buttons ── */
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: .875rem; }
+    button {
+      font-family: var(--sans); font-size: 13px; font-weight: 500;
+      padding: 7px 16px; border-radius: var(--radius-sm);
+      border: 1px solid var(--border2);
+      background: transparent; color: var(--text);
+      cursor: pointer; transition: all .2s;
+    }
+    button:hover { background: var(--bg3); border-color: var(--border2); }
+    button.primary {
+      background: var(--blue-bg); color: var(--blue);
+      border-color: rgba(79,142,247,.35);
+    }
+    button.primary:hover { background: rgba(79,142,247,.18); }
+    button:active { transform: scale(.97); }
+
+    /* ── Tabs ── */
+    .tabs { display: flex; border-bottom: 1px solid var(--border); margin-bottom: 1rem; gap: 0; }
+    .tab-btn {
+      font-size: 13px; padding: 9px 16px; border: none;
+      background: transparent; color: var(--muted);
+      cursor: pointer; border-bottom: 2px solid transparent;
+      transition: all .2s; margin-bottom: -1px; border-radius: 0;
+    }
+    .tab-btn:hover { color: var(--text); background: transparent; }
+    .tab-btn.active { color: var(--blue); border-bottom-color: var(--blue); }
+    .tab-panel { display: none; }
+    .tab-panel.show { display: block; }
+
+    /* ── Network table ── */
+    .net-table { width: 100%; border-collapse: collapse; font-size: 12px; font-family: var(--mono); }
+    .net-table th {
+      text-align: left; padding: 7px 10px; font-size: 11px;
+      color: var(--muted); font-weight: 500;
+      border-bottom: 1px solid var(--border); text-transform: uppercase; letter-spacing: .05em;
+    }
+    .net-table td { padding: 7px 10px; border-bottom: 1px solid var(--border); }
+    .net-table tr:last-child td { border-bottom: none; }
+    .net-table tr:hover td { background: var(--bg2); }
+    .m-get { color: var(--blue); }
+    .s-200 { color: var(--green); }
+    .s-301 { color: var(--amber); }
+    .s-404 { color: var(--red); }
+    .timing-bar { display: inline-flex; align-items: center; gap: 6px; }
+    .bar-wrap { width: 60px; height: 5px; background: var(--bg3); border-radius: 3px; overflow: hidden; display: inline-block; vertical-align: middle; }
+    .bar-fill { height: 100%; border-radius: 3px; background: var(--blue); opacity: .6; }
+
+    /* ── DOM tree ── */
+    .dom { font-family: var(--mono); font-size: 12.5px; line-height: 2.1; color: var(--muted); background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 1rem 1.25rem; }
+    .dom .tag { color: var(--blue); }
+    .dom .attr { color: var(--amber); }
+    .dom .txt { color: var(--green); }
+
+    /* ── HTTPS steps ── */
+    .hs-list { display: flex; flex-direction: column; gap: 10px; }
+    .hs-item { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg2); }
+    .hs-num {
+      width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0;
+      background: var(--blue-bg); color: var(--blue);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 600; font-family: var(--mono);
+    }
+    .hs-num.done { background: var(--green-bg); color: var(--green); }
+    .hs-title { font-size: 13px; font-weight: 500; margin-bottom: 2px; }
+    .hs-desc { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+
+    /* ── Highlight animation ── */
+    @keyframes hl { 0%,100%{opacity:1} 40%{opacity:.35} }
+    .flash { animation: hl .6s ease; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🌐</div>
+  <div>
+    <h1>Client–Server Flow</h1>
+    <span>Mini-project 3 — HTTP/HTTPS, DOM, Network tab</span>
+  </div>
+  <div class="tag">HTTP/HTTPS</div>
+</header>
+
+<main>
+
+  <!-- ── Flow scene ── -->
+  <section>
+    <div class="section-title">Request–Response flow</div>
+
+    <div class="scene">
+      <!-- Client pane -->
+      <div class="pane">
+        <div class="pane-title">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 20h8M12 18v2"/></svg>
+          Browser (client)
+        </div>
+        <div class="code" id="req-box"><span class="k">GET</span> /index.html HTTP/1.1
+<span class="k">Host:</span>        <span class="v">example.com</span>
+<span class="k">Accept:</span>      text/html
+<span class="k">User-Agent:</span>  Chrome/124
+<span class="k">Connection:</span>  keep-alive</div>
+        <div class="status-bar">
+          <div class="dot" id="c-dot"></div>
+          <span id="c-msg">Chờ phản hồi...</span>
+        </div>
+      </div>
+
+      <!-- Middle -->
+      <div class="mid">
+        <div class="mid-pill https" id="pill-proto">🔒 HTTPS</div>
+        <div class="arrow-grp">
+          <div>
+            <div class="arrow-row">
+              <div class="a-line" id="line-req"></div>
+              <span class="a-tip">→</span>
+            </div>
+            <div class="a-label">Request</div>
+          </div>
+          <div>
+            <div class="arrow-row">
+              <span class="a-tip">←</span>
+              <div class="a-line" id="line-res"></div>
+            </div>
+            <div class="a-label">Response</div>
+          </div>
+        </div>
+        <div class="mid-pill" id="pill-status">200 OK</div>
+      </div>
+
+      <!-- Server pane -->
+      <div class="pane">
+        <div class="pane-title">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><circle cx="6" cy="6" r="1" fill="currentColor"/><circle cx="6" cy="18" r="1" fill="currentColor"/></svg>
+          Server
+        </div>
+        <div class="code" id="res-box"><span class="c"># Đang chờ request...</span>
+
+
+
+
+</div>
+        <div class="status-bar">
+          <div class="dot ok" id="s-dot"></div>
+          <span id="s-msg">Sẵn sàng</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="primary" onclick="demo200()">▶ Gửi request</button>
+      <button onclick="demo404()">Thử 404 Not Found</button>
+      <button onclick="demo500()">Thử 500 Server Error</button>
+      <button onclick="demo301()">Thử 301 Redirect</button>
+    </div>
+  </section>
+
+  <!-- ── Tabs ── -->
+  <section>
+    <div class="tabs">
+      <button class="tab-btn active" onclick="tab('network',this)">Network tab</button>
+      <button class="tab-btn" onclick="tab('dom',this)">DOM tree</button>
+      <button class="tab-btn" onclick="tab('https',this)">HTTPS handshake</button>
+    </div>
+
+    <!-- Network -->
+    <div class="tab-panel show" id="tab-network">
+      <table class="net-table">
+        <thead>
+          <tr><th>Tên file</th><th>Method</th><th>Status</th><th>Loại</th><th>Thời gian</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>/index.html</td><td class="m-get">GET</td><td class="s-200">200</td>
+            <td>document</td>
+            <td class="timing-bar">42ms <div class="bar-wrap"><div class="bar-fill" style="width:20%"></div></div></td>
+          </tr>
+          <tr>
+            <td>/style.css</td><td class="m-get">GET</td><td class="s-200">200</td>
+            <td>stylesheet</td>
+            <td class="timing-bar">18ms <div class="bar-wrap"><div class="bar-fill" style="width:9%"></div></div></td>
+          </tr>
+          <tr>
+            <td>/script.js</td><td class="m-get">GET</td><td class="s-200">200</td>
+            <td>script</td>
+            <td class="timing-bar">31ms <div class="bar-wrap"><div class="bar-fill" style="width:15%"></div></div></td>
+          </tr>
+          <tr>
+            <td>/api/data</td><td class="m-get">GET</td><td class="s-200">200</td>
+            <td>fetch (JSON)</td>
+            <td class="timing-bar">120ms <div class="bar-wrap"><div class="bar-fill" style="width:60%"></div></div></td>
+          </tr>
+          <tr>
+            <td>/old-page</td><td class="m-get">GET</td><td class="s-301">301</td>
+            <td>document</td>
+            <td class="timing-bar">8ms <div class="bar-wrap"><div class="bar-fill" style="width:4%"></div></div></td>
+          </tr>
+        </tbody>
+      </table>
+      <p style="font-size:12px;color:var(--muted);margin-top:10px;font-family:var(--mono)">
+        💡 Mở DevTools → tab Network để xem dữ liệu thực tế của trang này.
+      </p>
+    </div>
+
+    <!-- DOM -->
+    <div class="tab-panel" id="tab-dom">
+      <div class="dom">
+<span class="tag">&lt;html</span> <span class="attr">lang</span>=<span class="txt">"vi"</span><span class="tag">&gt;</span>
+  <span class="tag">&lt;head&gt;</span>
+    <span class="tag">&lt;title&gt;</span><span class="txt">Client–Server Flow</span><span class="tag">&lt;/title&gt;</span>
+    <span class="tag">&lt;link</span> <span class="attr">rel</span>=<span class="txt">"stylesheet"</span> <span class="attr">href</span>=<span class="txt">"/style.css"</span> <span class="tag">/&gt;</span>
+  <span class="tag">&lt;/head&gt;</span>
+  <span class="tag">&lt;body&gt;</span>
+    <span class="tag">&lt;header&gt;</span><span class="txt">...</span><span class="tag">&lt;/header&gt;</span>
+    <span class="tag">&lt;main&gt;</span>
+      <span class="tag">&lt;section</span> <span class="attr">class</span>=<span class="txt">"scene"</span><span class="tag">&gt;</span>
+        <span class="tag">&lt;div</span> <span class="attr">class</span>=<span class="txt">"pane client"</span><span class="tag">&gt;</span><span class="txt">...</span><span class="tag">&lt;/div&gt;</span>
+        <span class="tag">&lt;div</span> <span class="attr">class</span>=<span class="txt">"pane server"</span><span class="tag">&gt;</span><span class="txt">...</span><span class="tag">&lt;/div&gt;</span>
+      <span class="tag">&lt;/section&gt;</span>
+    <span class="tag">&lt;/main&gt;</span>
+    <span class="tag">&lt;script</span> <span class="attr">src</span>=<span class="txt">"/script.js"</span><span class="tag">&gt;&lt;/script&gt;</span>
+  <span class="tag">&lt;/body&gt;</span>
+<span class="tag">&lt;/html&gt;</span>
+      </div>
+      <p style="font-size:12px;color:var(--muted);margin-top:10px;font-family:var(--mono)">
+        Browser nhận HTML → parse → xây DOM tree → tải thêm CSS/JS → render ra màn hình.
+      </p>
+    </div>
+
+    <!-- HTTPS -->
+    <div class="tab-panel" id="tab-https">
+      <div class="hs-list">
+        <div class="hs-item">
+          <div class="hs-num">1</div>
+          <div>
+            <div class="hs-title">Client Hello</div>
+            <div class="hs-desc">Gửi danh sách cipher suites + TLS version hỗ trợ</div>
+          </div>
+        </div>
+        <div class="hs-item">
+          <div class="hs-num">2</div>
+          <div>
+            <div class="hs-title">Server Hello + Certificate</div>
+            <div class="hs-desc">Gửi SSL/TLS certificate, chọn cipher suite phù hợp</div>
+          </div>
+        </div>
+        <div class="hs-item">
+          <div class="hs-num">3</div>
+          <div>
+            <div class="hs-title">Key Exchange</div>
+            <div class="hs-desc">Trao đổi khoá bất đối xứng (RSA / ECDHE) — xác thực server</div>
+          </div>
+        </div>
+        <div class="hs-item">
+          <div class="hs-num done">✓</div>
+          <div>
+            <div class="hs-title">Encrypted channel</div>
+            <div class="hs-desc">Mã hoá đối xứng AES từ đây. Toàn bộ HTTP đi trong tunnel an toàn 🔒</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+function tab(id, btn) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('show'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('show');
+  btn.classList.add('active');
+}
+
+function reset() {
+  ['line-req','line-res'].forEach(id => {
+    const el = document.getElementById(id);
+    el.className = 'a-line';
+  });
+  document.getElementById('pill-status').className = 'mid-pill';
+  document.getElementById('c-dot').className = 'dot';
+  document.getElementById('s-dot').className = 'dot ok';
+}
+
+function run(statusCode, statusText, pillClass, resHTML, clientMsg, serverMsg, dotClass) {
+  reset();
+  document.getElementById('s-msg').textContent = 'Đang xử lý...';
+  document.getElementById('s-dot').className = 'dot wrn';
+
+  setTimeout(() => {
+    document.getElementById('line-req').classList.add('req-active');
+  }, 100);
+
+  setTimeout(() => {
+    document.getElementById('res-box').innerHTML = resHTML;
+    document.getElementById('line-res').classList.add(dotClass === 'ok' ? 'res-active' : 'res-err');
+    document.getElementById('pill-status').className = 'mid-pill ' + pillClass;
+    document.getElementById('pill-status').textContent = statusCode + ' ' + statusText;
+    document.getElementById('c-dot').className = 'dot ' + dotClass;
+    document.getElementById('s-dot').className = 'dot ' + dotClass;
+    document.getElementById('c-msg').textContent = clientMsg;
+    document.getElementById('s-msg').textContent = serverMsg;
+    document.getElementById('res-box').classList.add('flash');
+    setTimeout(() => document.getElementById('res-box').classList.remove('flash'), 700);
+  }, 850);
+}
+
+function demo200() {
+  run(200, 'OK', 'status-200',
+    `<span class="k">HTTP/1.1</span> <span class="v">200 OK</span>
+<span class="k">Content-Type:</span>  text/html; charset=utf-8
+<span class="k">Cache-Control:</span> max-age=3600
+<span class="k">Content-Length:</span> 4821
+
+<span class="v">&lt;!DOCTYPE html&gt;
+&lt;html lang="vi"&gt;...&lt;/html&gt;</span>`,
+    'Nhận phản hồi thành công ✓', 'Đã phản hồi 200 OK', 'ok');
+}
+
+function demo404() {
+  run(404, 'Not Found', 'status-404',
+    `<span class="k">HTTP/1.1</span> <span class="err-v">404 Not Found</span>
+<span class="k">Content-Type:</span> text/html
+
+<span class="err-v">&lt;h1&gt;404 — Trang không tồn tại&lt;/h1&gt;
+&lt;p&gt;Server không tìm thấy tài nguyên.&lt;/p&gt;</span>`,
+    'Trang không tìm thấy ✗', 'Không tìm thấy resource', 'err');
+}
+
+function demo500() {
+  run(500, 'Internal Server Error', 'status-500',
+    `<span class="k">HTTP/1.1</span> <span class="warn-v">500 Internal Server Error</span>
+<span class="k">Content-Type:</span> text/html
+
+<span class="warn-v">&lt;h1&gt;500 — Lỗi server&lt;/h1&gt;
+&lt;p&gt;Đã xảy ra lỗi phía server.&lt;/p&gt;</span>`,
+    'Server bị lỗi ✗', 'Internal server error!', 'wrn');
+}
+
+function demo301() {
+  run(301, 'Moved Permanently', 'status-301',
+    `<span class="k">HTTP/1.1</span> <span class="warn-v">301 Moved Permanently</span>
+<span class="k">Location:</span> <span class="v">https://example.com/new-page</span>
+<span class="k">Content-Length:</span> 0
+
+<span class="c"># Browser tự động redirect sang URL mới</span>`,
+    'Redirect sang URL mới ↗', 'Chuyển hướng 301', 'wrn');
+}
+
+// Add status-301 style dynamically
+const style = document.createElement('style');
+style.textContent = '.mid-pill.status-301{color:var(--amber);border-color:rgba(251,191,36,.3);background:var(--amber-bg)} .dot.wrn{background:var(--amber);box-shadow:0 0 6px rgba(251,191,36,.4)}';
+document.head.appendChild(style);
+</script>
+
+</body>
+</html>
